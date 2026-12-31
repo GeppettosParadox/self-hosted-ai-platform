@@ -35,3 +35,14 @@ First checkpoint: access feasibility plus a single read-only proof. Preliminary 
 - https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
 
 Next action: run M0 in the server maintenance workstream, then decide whether the lightweight gateway is necessary. Record only non-sensitive, evidence-backed findings in this public repository.
+
+## Plan and surface feasibility (documentary review, 2026-12-31)
+The current ChatGPT Help Center article on custom MCP server connections lists Business and Enterprise/Edu for full web custom connections. The Codex individual-plan comparison separately lists MCP as available on Plus, and its MCP configuration guide documents local stdio and remote connections. These are distinct surfaces; an installed marketplace plugin does not establish permission to create a private web connector. Secure MCP Tunnel permissions and platform organization/workspace association are also separate; tunnel access does not grant custom web connector eligibility. No account-specific UI or end-to-end connection has been verified.
+
+Recommendation: do not build or expose a remote-management gateway solely for a personal Plus web conversation without confirming account-specific eligibility. First test existing authorized desktop/SSH access; then consider a restricted local MCP in the Codex desktop/CLI environment or a remote project via SSH if eligible. Verify a harmless tool call in the intended surface before authorizing any further implementation. No paid upgrade, API usage or public endpoint assumed.
+
+References:
+- https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+- https://learn.chatgpt.com/docs/pricing?codex-pricing-plans=individual
+- https://learn.chatgpt.com/docs/extend/mcp
+- https://learn.chatgpt.com/docs/remote-connections
