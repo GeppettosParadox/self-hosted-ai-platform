@@ -161,3 +161,7 @@ Do not connect the no-authentication demo to host resources or let the agent mod
 - https://github.com/openai/tunnel-client/blob/master/docs/permissions.md
 - https://github.com/openai/tunnel-client/blob/master/docs/troubleshooting.md
 - https://github.com/openai/tunnel-client/blob/master/docs/connectors.md
+
+## M3–M6 implementation checkpoint
+
+See [implementation report](MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md) and [gateway package](../gateway/README.md). The official SDK stdio fixture implements four closed synthetic read tools, versioned projection, local launcher grant, bounds and redacted audit. 28/28 tests passed; locked offline reinstall and typecheck passed. Network namespace initialization was denied, so full isolation and authenticated remote security acceptance remain incomplete. No actual host data, runtime API key changes, tunnel redeployment, permissions or production integration. M5 fixture adapter and M6 local recovery/rotation tests passed; actual deployment, real OAuth, scoped data and credential rotation require owner approval and independent acceptance. The earlier M0–M2 historical record above remains unchanged.
