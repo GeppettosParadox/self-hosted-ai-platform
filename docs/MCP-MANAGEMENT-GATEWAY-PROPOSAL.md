@@ -1,0 +1,37 @@
+# Lightweight MCP management gateway — proposal
+
+Date: 2026-12-31. Status: proposed; not deployed, not security-certified, no connectivity or throughput results yet.
+
+## Purpose
+Provide an independently maintained, local-first management access path for supported AI clients. Reduce dependency on third-party remote-management service allowances without attempting to reproduce an entire management platform. Keep existing inference, research and security boundaries intact. No GPU inference resources are required by the gateway itself.
+
+## Decision gate M0: verify access before building
+1. Check supported ChatGPT custom MCP connection options and account/workspace eligibility (including any applicable fees, usage and workspace requirements). Prefer a supported private outbound tunnel or an authorized connected development host; do not expose an administrative service to the public internet.
+2. Evaluate existing authorized remote-development/SSH access as an interim path; no new credentials, firewall rules or privilege changes during the audit.
+3. Verify a loopback test MCP server and a single innocuous read-only tool end to end. Use the official TypeScript SDK and pin compatible protocol/SDK versions. If private connection is unavailable, record the blocker and retain the existing authorized route.
+4. Record observed results, exact commands, client compatibility, limitations and decision. Local MCP does not eliminate AI-provider usage limits.
+
+## Minimum useful release
+- Lightweight independent TypeScript/Node service with stdio for local development and a supported private transport when verified.
+- Explicitly scoped, read-only tools for health, resource summaries, service status and selected non-sensitive project metadata. No arbitrary shell, root filesystem access, credentials, file writes, process restarts or host enrollment automation.
+- Strict input/output contracts, authentication/authorization where applicable, request limits, bounded output, timeouts, structured redacted audit events; fail closed on unknown tool, unauthorized scope, or invalid payload.
+- Isolated unprivileged service identity; no Docker socket, privileged host mount, inference GPU permission or direct access to sensitive infrastructure. Collect approved status data via a narrow, separately authorized adapter.
+- Verification: inspector/client smoke test, invalid inputs, unauthorized calls, data redaction and timeout/recovery. Demonstrate access with real non-sensitive outputs before marking the minimum release complete.
+
+## Later, only after demonstrated need and approval
+- Versioned integration with Unified Development's existing canonical schema authority and reviewed CLI execution; avoid duplicate schema or filesystem mutation authority. Maintain current platform-specific write guards.
+- Proposal/approval/execution separation, approved operation allowlists, revocation, audit and recovery. Deny path escapes and symlink/reparse races; content hashes alone do not provide authorization or race safety.
+- Additional management tools, host enrollment, richer observability and optional dashboard based on actual operational needs.
+- No general-purpose remote shell or automatic privilege elevation by default. Network isolation and model/tool boundaries remain unchanged. A private deployment configuration and credentials must never be committed here.
+
+## Scope and effort
+First checkpoint: access feasibility plus a single read-only proof. Preliminary 15–30 minute feasibility investigation; implementation and testing estimates depend on the result. Do not build the full administrative gateway, new orchestration system, or dashboard before proving the access path. This note does not authorize deployment or new network exposure.
+
+## Official documentation
+- https://developers.openai.com/api/docs/guides/custom-mcp-server
+- https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+- https://developers.openai.com/plugins/deploy/connect-chatgpt
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/transports
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+Next action: run M0 in the server maintenance workstream, then decide whether the lightweight gateway is necessary. Record only non-sensitive, evidence-backed findings in this public repository.
