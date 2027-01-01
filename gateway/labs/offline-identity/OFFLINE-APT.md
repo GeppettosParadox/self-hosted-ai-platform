@@ -19,3 +19,8 @@ This optional disposable-lab procedure requires an Ubuntu 26.04 amd64 guest with
 - Planner SHA256: `a9417a3efbda52111b817161b502a139a5b9f31a33359d6ff5e2ee762ce6eebf`
 
 Ubuntu's [archive verification guidance](https://documentation.ubuntu.com/security/software-integrity/archive-verification/) is authoritative for the trust chain. This is a disposable lab procedure, not production certification.
+
+
+## Native offline APT planning pass (2026-12-31 Pacific)
+
+Owner initially uploaded but had not attached the new metadata ISO; lookup of plan.sh in the wrong optical medium returned file not found. After correcting attachment and remount, console SHA256 exactly matched the independent planner pin `a9417a3efbda52111b817161b502a139a5b9f31a33359d6ff5e2ee762ce6eebf`. Owner ran the script as ordinary guest user; native APT processed four original signed InRelease documents and nonempty package indexes using the local optical source; script mount/security gates and simulation passed. Console result: 185 upgraded, 10 newly installed in simulation, 0 removals, 0 held back; exactly 195 package acquisition entries. PLAN_ONLY marker observed. No actual package installed or global APT metadata changed. No NIC or host security changes. Need acquire exact URI list via owner-controlled console transfer; do not commit package-level private inventory. Match every payload to authenticated SHA256/size and build separate read-only payload image preserving the signed repository metadata. Verify sufficient storage, rollback plan, re-simulated actions, authenticated install and post-reboot status before provider execution. Owner evidence, not an independently executed guest test. Full operation duration not instrumented.
