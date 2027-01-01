@@ -65,9 +65,10 @@ test("timeout retains slot until provider settles",async()=>{
 });
 test("stop prevents future calls and revokes grant",async()=>{const {g,grant}=make();g.stop();assert.equal(grant.permits(token,"health",Date.now()),false);assert.deepEqual(await g.call("health",{},token),{ok:false,code:"STOPPED"});});
 test("revocation while provider running denies result",async()=>{
-  let release:()=>void=()=>{};
-  const {g,grant}=make({provider:{async snapshot(s){await new Promise<void>(r=>{release=r;});return fixtureProvider.snapshot(s);}}});
-  const promise=g.call("health",{},token);await Promise.resolve();grant.revoke();release();assert.deepEqual(await promise,{ok:false,code:"DENIED"});
+  let release!:()=>void, entered!:()=>void;
+  const running=new Promise<void>(r=>{entered=r;});
+  const {g,grant}=make({provider:{async snapshot(s){await new Promise<void>(r=>{release=r;entered();});return fixtureProvider.snapshot(s);}}});
+  const promise=g.call("health",{},token);await running;grant.revoke();release();assert.deepEqual(await promise,{ok:false,code:"DENIED"});
 });
 test("audit failure fails closed",async()=>assert.deepEqual(await make({audit(){throw new Error("secret");}}).g.call("health",{},token),{ok:false,code:"UNAVAILABLE"}));
 test("rotation replaces an expired or revoked grant without reusing the credential",async()=>{
