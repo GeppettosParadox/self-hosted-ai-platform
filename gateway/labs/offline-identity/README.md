@@ -110,3 +110,53 @@ node --test test/authelia-lab-policy.test.ts labs/offline-identity/authelia-lab-
 ```
 
 This opt-in test generates disposable CA and leaf keys in a temporary directory and deletes them on completion. It uses only loopback and fictional data. Do not run it against the real lab issuer or on a host running services on that port. The existing default SDK test command does not run the fixed-port OpenSSL test. The new shared-contract `AutheliaLabGrant` only connects to 127.0.0.1:9091, the exact Authelia introspection route, with the pinned synthetic hostname and locally supplied lab CA. It requires a separately enrolled synthetic subject and separately generated 48-character confidential introspection credential. Do not use real credentials or caller-supplied CA/subject; the trusted lab runner must verify those inputs independently. The adapter uses TLS hostname/certificate validation, no redirects, no positive caching, one-second total deadline, at most four pending requests, 4 KiB response bound and rejection of duplicate response headers/root JSON member names. It grants only synthetic health when the dedicated policy accepts freshly retrieved claims. It has no executable service entry point and is not yet wired to an actual Authelia issuer or SDK integration test. The live provider's response, token family and dedicated scope remain acceptance gates. No production or remote exposure is authorized.
+
+
+## Consolidated disposable gateway / actual Authelia acceptance media (2027-01-01 Pacific)
+
+The Windows acquisition staging directory contains a final ISO, **xyla-gateway-integration-20270101.iso** (36,036,608 bytes), SHA-256 `7d42e207f6c8477624b947b9958ff6127d0bb393bcbd4aa51c4b3d32da3d28fc`. It is the five-file read-only image verified by independent roundtrip extraction (5/5). Do not upload any superseded image. This contains the pinned Node 24.24.0 Linux x64 glibc archive, original signed release checksum, verified plaintext checksum, vendor keyring, and offline gateway runtime tar. Signed checksum verified with the independently listed primary Node release key `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356` ([pinned release](https://github.com/nodejs/node/blob/v24.24.0/README.md#release-keys)). The downloaded archive matches signed SHA-256; extracted Node member ELF machine 62, interpreter /lib64/ld-linux-x86-64.so.2, SHA-256 `33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f`, size 126,954,960. Guest ABI and runtime checks still required. No global installation or npm access in guest. Runtime closure installed from local npm cache with --offline --omit=dev --ignore-scripts, 98 packages, no native .node files or reparse points. SDK dependencies and typecheck/default tests were separately verified in staging. The archive includes runtime-only deps and no secrets.
+
+Precondition: owner has the post-IdP snapshot, VM 101 is running as xyla-admin, no NIC, no routes, port 9091 unoccupied, current optical media unmounted. Only change the CD/DVD image on VM 101. Upload from Downloads to existing ISO storage, not another guest. Attach this one ISO. Use xterm.js guest console, not pve root shell. Mount read-only with nosuid,nodev,noexec. Independently check the media files and extract into a private disposable home directory; never run from the optical device. The following is the single acceptance block **after attaching** the ISO:
+
+```bash
+(
+set -euo pipefail
+[[ $(hostname) == xyla-identity-lab && $(id -u) != 0 ]]
+[[ $(ip -br link | awk '{print $1}') == lo ]]
+[[ -z $(ip route) && -z $(ip -6 route) ]]
+sudo mkdir -p /mnt/xyla-gateway
+sudo mount -o ro,nosuid,nodev,noexec /dev/sr0 /mnt/xyla-gateway
+cd /mnt/xyla-gateway
+sha256sum -c <<'HASHES'
+2af08e946cb755be3337b0db6723ce2d27126809902124b7aad5b882ea10e0e4  gateway.tar.gz
+e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  node-v24.24.0-linux-x64.tar.xz
+1a27df3b391ebb75841536d27cc649c2baca2b8ad6588eb035b42e492c7bfab7  nodejs-keyring.kbx
+c72c1756262c6a8e044c73da5773727c8a693a5d30122216afd2e13ffee52e18  SHASUMS256.txt.asc
+b32739fdcdf461db1b6a446350f9fbc8fe147e65bc38976015c6553181de21cb  SHASUMS256.verified.txt
+HASHES
+umask 077
+work=$(mktemp -d "$HOME/xyla-gateway-check.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+tar -xzf gateway.tar.gz -C "$work" --no-same-owner --no-same-permissions
+if command -v xz >/dev/null; then
+  tar -xJf node-v24.24.0-linux-x64.tar.xz -C "$work" --strip-components=2 --no-same-owner --no-same-permissions node-v24.24.0-linux-x64/bin/node
+else
+  python3 - "$work/node" <<'PY'
+import tarfile, shutil, sys
+with tarfile.open("node-v24.24.0-linux-x64.tar.xz","r:xz") as t:
+    m=t.getmember("node-v24.24.0-linux-x64/bin/node")
+    assert m.isfile() and m.size==126954960
+    with t.extractfile(m) as src, open(sys.argv[1],"xb") as dst:
+        shutil.copyfileobj(src,dst)
+PY
+fi
+printf '%s  %s\n' '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f' "$work/node" | sha256sum -c -
+chmod 700 "$work/node"
+/lib64/ld-linux-x86-64.so.2 --list "$work/node"
+timeout -k 15s 180s python3 "$work/runtime-gateway/labs/offline-identity/run-authelia-gateway-lab.py" --node "$work/node"
+)
+```
+
+The runner generates a new temporary synthetic issuer configuration, users, CA/key and confidential credential; never changes the existing base fixture or enables networking. Verifies an independent signed bootstrap ID token (not the bearer under test), obtains actual scoped health and separately issued wrong-client/subject/scope and unbound tokens, revokes one, passes only ephemeral inputs through a private stdin pipe to the permission-restricted Node SDK runner, tests actual loopback MCP health and no extra tools, denies the negative set and naturally expired bearer, stops both processes and deletes temporary secrets. Reports sanitized checkpoint labels only. A direct public-client introspection observation is informational and **may expose a provider boundary gap**; even if denied, confidential-only network/proxy ingress isolation still needs independent testing. This is not an HTTPS public MCP resource or OAuth metadata trial: the transport is an ephemeral loopback HTTP SDK fixture with the exact separately bound synthetic resource checked by the verifier. Wrong issuer and adversarial claim shape currently tested with simulated responses, not a second real issuer. Current expected candidate format/config remains unverified until actual guest execution. If any stage fails, stop and report the named checkpoint; do not disable TLS, change scope or add networking. Temporary directory cleanup is best effort on timeout/normal interruption, not secure erasure. Existing provider state and previous snapshots must remain intact.
+
+Prior validation: 54/54 default SDK tests, TypeScript typecheck, separate HTTPS suite including actual SDK with simulated HTTPS issuer 9/9 tests/subtests, and 3/3 Python runner tests (simulated flow, callback refusal, independently signed ID token/negative signature and origin). Windows Node 24.22.1 used for desktop tests only and not selected as the guest runtime. No live provider interoperability or production readiness claimed.

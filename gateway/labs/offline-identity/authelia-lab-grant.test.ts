@@ -112,6 +112,19 @@ test("fixed loopback HTTPS authority (synthetic test issuer)", {timeout:20000}, 
       await stop();await listen(goodTLS);
       assert.deepEqual(await check(),["health"]);
     });
+    if(process.env.XYLA_TEST_SDK==="1") await t.test("actual SDK health-only over new HTTPS authority",async()=>{
+      const {exerciseAutheliaGateway}=await import("./authelia-gateway-fixture.mjs");
+      const sdkGrant=new AutheliaLabGrant(ca,secret,subject);
+      mode="good";
+      try {
+        assert.equal(await exerciseAutheliaGateway(sdkGrant,testToken,[
+          {label:"unknown",token:"authelia_at_"+randomBytes(32).toString("base64url")+"."+randomBytes(32).toString("base64url")},
+          {label:"refresh",token:testToken.replace("_at_","_rt_")}
+        ],async (post:(bearer:string)=>Promise<number>)=>{
+          mode="inactive";assert.equal(await post(testToken),401);
+        }),true);
+      } finally {sdkGrant.revoke();mode="good";}
+    });
     await t.test("deadline, four in-flight ceiling and revocation abort",async()=>{
       mode="hang";
       const start=performance.now();assert.equal(await check(),undefined);
