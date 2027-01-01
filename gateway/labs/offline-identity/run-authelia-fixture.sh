@@ -59,6 +59,9 @@ authentication_backend:
     path: '$d/users.yml'
 access_control:
   default_policy: 'deny'
+  rules:
+    - domain: 'gateway.xyla.example.com'
+      policy: 'one_factor'
 session:
   secret: '$(openssl rand -hex 32)'
   cookies:
@@ -103,7 +106,7 @@ EOF
 timeout -k 5s 30s env -i HOME="$d" PATH=/usr/bin:/bin "$bin" config validate --config config.yml > validation.log 2>&1 || { echo 'Configuration validation failed; inspect private validation.log for sanitized errors.'; exit 1; }
 echo 'CONFIG VALIDATION PASS'
 
-timeout -k 5s 90s env -i HOME="$d" PATH=/usr/bin:/bin "$bin" --config config.yml > provider.log 2>&1 &
+timeout -k 5s 120s env -i HOME="$d" PATH=/usr/bin:/bin "$bin" --config config.yml > provider.log 2>&1 &
 runner=$!
 trap 'kill "$runner" 2>/dev/null || true; wait "$runner" 2>/dev/null || true' EXIT
 ready=0
