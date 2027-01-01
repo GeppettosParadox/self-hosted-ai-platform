@@ -169,3 +169,8 @@ See [implementation report](MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md) and [gatew
 ### Follow-up — verified authenticated HTTP fixture
 
 The local synthetic gateway now also supports test-only, stateless Streamable HTTP through the official SDK, with shared tool registration, per-request fixture bearer and scope admission, host/origin/route guards, request bounds, scoped discovery, stop and replacement tests. 13 new HTTP cases and 41/41 total regression tests passed. See the implementation report for exact verification and limitations. No new dependency, actual OAuth, network isolation certification, live data, tunnel or credentials changed; remote identity and operational boundary expansion remain separate gates.
+
+
+### Follow-up — native Windows and synthetic transport pilot preparation
+
+M3 verified on native Windows: 41/41 regression tests, 13/13 restricted HTTP subset, typecheck, and separate local-only pilot launcher (anonymous 401, health-only discovery, authenticated synthetic health and cleanup). Prepared explicit opt-in, fifteen-minute, synthetic health-only tunnel pilot without new dependencies or privileges. The static upstream bearer is separate from the control-plane credential and cannot establish remote caller identity. The actual tunnel pilot has not been started; operator must enter the existing restricted credential locally. See the [implementation report](MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md) and [pilot runbook](../gateway/README.md). Independent containment, remote caller OAuth, real projection, operational recovery and actual credential rotation remain unresolved gates. No live host integration, security modifications or paid enrollment.

@@ -1,6 +1,6 @@
 # Xyla management gateway — v0.1 synthetic development fixture
 
-**Not a deployed management server.** This package implements a minimal, provider-independent, read-only MCP service over local stdio and an isolated loopback-only HTTP test fixture using the official TypeScript SDK. All returned data are fictional, including resource numbers and project aliases. There is no live host integration, persistent or externally reachable listener, remote MCP authentication, GPU access, filesystem reader, shell, Docker socket, write operation or external API call. Do not connect this fixture to host monitoring data or a no-authentication tunnel.
+**Not a deployed management server.** This package implements a minimal, provider-independent, read-only MCP service over local stdio and an isolated loopback-only HTTP test fixture using the official TypeScript SDK. All returned data are fictional, including resource numbers and project aliases. There is no live host integration, persistent or externally reachable listener, remote MCP authentication, GPU access, filesystem reader, shell, Docker socket, write operation or external API call. Do not connect this fixture to host monitoring data. The separately gated, synthetic health-only transport pilot below is not remote caller authentication.
 
 ## Modules
 
@@ -14,6 +14,8 @@
 | `src/mcp-server.ts` | Shared SDK tool registration and metadata |
 | `src/stdio.ts` | Official SDK stdio transport, process-launch gate, framing limit |
 | `src/http-fixture.ts` | Test-only stateless SDK Streamable HTTP, ephemeral loopback listener and per-request admission |
+| `src/pilot.ts` | Explicit temporary synthetic health-only pilot, permission gate and 15-minute lifetime |
+| `tools/start-windows-pilot.ps1` | Local Windows smoke verification and separately gated transport-pilot launcher |
 
 The four tools are `health`, `resources`, `service_status`, and `project_status`. They return only enumerated states or bounded numbers, not uncontrolled strings. Provider snapshots fail closed on unexpected fields, unsupported versions, stale/future observations or real-data mode. The adapter deliberately cannot be configured with a URL, path, command, credentials or an actual repository. This is not a second canonical project schema, deployment system, or admission controller.
 
@@ -29,7 +31,7 @@ node --permission --allow-fs-read=. --test-isolation=none --test test/http-fixtu
 npm audit --omit=dev
 ```
 
-The SDK client tests spawn the fixture and exercise initialization, discovery and actual tool calls over stdio, using an ephemeral generated fixture credential in the child environment. Do not use your real platform or tunnel API key for this. The exact npm versions and integrity lock are checked in. The launch command (`npm start`) deliberately requires restricted Node process permissions and a short-lived local launcher grant; prefer the test client instead of launching the raw stdio server interactively. The server must be launched from this dedicated fixture directory, not the repository root or a directory containing credentials. No permanent background service, remote port, or plugin registration is needed for tests. The HTTP test adapter binds an ephemeral localhost-only port, stops after each test and has no CLI deployment entry.
+The SDK client tests spawn the fixture and exercise initialization, discovery and actual tool calls over stdio, using an ephemeral generated fixture credential in the child environment. Do not use your real platform or tunnel API key for this. The exact npm versions and integrity lock are checked in. The launch command (`npm start`) deliberately requires restricted Node process permissions and a short-lived local launcher grant; prefer the test client instead of launching the raw stdio server interactively. The server must be launched from this dedicated fixture directory, not the repository root or a directory containing credentials. No permanent background service, remote port, or plugin registration is needed for tests. The HTTP test adapter binds an ephemeral localhost-only port and stops after each test. The separate pilot wrapper is not a deployment entry for actual data.
 
 ## Boundaries
 
@@ -50,4 +52,24 @@ Node permission mode is defense-in-depth, not a hostile-process sandbox or netwo
 
 The same gateway and tool contracts now serve a stateless official SDK Streamable HTTP fixture. Tests create an ephemeral loopback listener, send a fresh randomly generated opaque fixture bearer, and close it. Every POST checks the bearer and current scope; discovery is filtered, calls independently recheck authorization, and a token is rechecked after body receipt. The fixed host, exact route, Origin, method, duplicate authorization header, media type and body size checks refuse unexpected traffic; fixed-window/global admission counts denied requests as well as permitted requests. The fixture bounds simultaneous requests, body-read time and connection/header sizes; no session persistence, public route, credential in tool args or transport to external data.
 
-The opaque bearer is deliberately local and synthetic: **not OAuth, TLS, a real principal, or approval to forward through the existing tunnel**. Do not deploy this test adapter, add forwarding, attach real status sources, or use any real API key. The limited runtime permission test is not network isolation. The transport audit is an in-memory test callback, no credential/message/host data; durable audit and threat-model validation are still required. The SDK's JSON parser accepts standard JSON; this is not a canonical contract publication or duplicate-key-secure schema writer. Request/connection limits reduce load but are not a distributed flood or denial-of-service certification. Current trusted provider is cooperative; process-level interruption of a malicious provider is not proven.
+The opaque bearer is deliberately local and synthetic: **not OAuth, TLS, or a real principal**. Do not deploy this test adapter or attach real status sources. Only the explicit temporary synthetic pilot below may use the existing separately authorized tunnel; never use a real API key as the fixture bearer. The limited runtime permission test is not network isolation. The transport audit is an in-memory test callback, no credential/message/host data; durable audit and threat-model validation are still required. The SDK's JSON parser accepts standard JSON; this is not a canonical contract publication or duplicate-key-secure schema writer. Request/connection limits reduce load but are not a distributed flood or denial-of-service certification. Current trusted provider is cooperative; process-level interruption of a malicious provider is not proven.
+
+## Temporary Windows transport pilot (synthetic health only)
+
+Owner-authorized scope: a disposable transport experiment, not management deployment or remote caller identity acceptance. Run in a clean dedicated gateway checkout with Node 24 and locked dependencies installed as above. The default needs no tunnel key, performs a genuine local denied request (401), checks that discovery advertises only `health`, calls it with a random ephemeral bearer, checks the synthetic result, and stops both on success and failure.
+
+```powershell
+.\tools\start-windows-pilot.ps1
+```
+
+Only after local verification, verify existing tunnel eligibility/no new fees, correct restricted runtime key scope/expiry and the intended existing synthetic tunnel. If authorized and an existing tunnel process is stopped, run interactively on the Windows desktop:
+
+```powershell
+.\tools\start-windows-pilot.ps1 -TunnelPilot
+```
+
+The launcher expects the existing v0.0.23 binary at its documented local installation location, refuses an already-running tunnel or occupied loopback readiness port, generates a new fixture bearer, restricts the gateway subprocess environment and permission flags, and requests the existing control-plane key through masked local entry (and the tunnel ID locally). Do not supply either via chat, source, CLI arguments or a saved environment file. The key is distinct from the fixture bearer. Secrets exist in child environment/process memory; clearing references is not secure memory erasure. Keep logs local and sanitize before reporting.
+
+The tunnel-client static upstream Authorization header is supported by [v0.0.23 configuration](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) and [connector documentation](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/connectors.md). It is scoped to the local MCP origin; a supplied caller header can override the injected header. Disabled OAuth discovery and main-only polling are limited to this fictional pilot. This verifies at most the client-to-gateway hop, not a ChatGPT user's identity, and must never carry real status or attach to the live infrastructure. No plaintext Harpoon override, no account enrollment or expanded permissions. The optional remote branch of this launcher is not yet end-to-end validated.
+
+Wait for local readiness at `http://127.0.0.1:18080/readyz`, then check discovery and one synthetic health call in the intended existing connector. Record sanitized results only. Ctrl+C stops the owned child processes; the gateway itself expires after fifteen minutes including startup and input time. The launcher observes exit and stops the other child. Verify that both have stopped; recovery of abrupt parent termination and independent runtime/network containment are not yet certified. If a prerequisite fails or policy blocks execution, stop rather than weakening protections. No paid-service enrollment, live integration, real caller OAuth or credential rotation is authorized by this pilot.

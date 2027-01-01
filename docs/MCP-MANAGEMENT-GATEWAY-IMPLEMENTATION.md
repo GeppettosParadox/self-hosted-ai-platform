@@ -58,3 +58,24 @@ M3 local stdio and loopback transport fixture verified. M4 transport-policy and 
 
 ### Next gate
 Select a sanctioned isolated runtime and an approved existing identity mechanism (prefer supported OAuth, avoid building or paying for a new identity service) for a remote **synthetic-only** pilot; verify application identity, scopes, protected discovery/actions, denial on revocation, tunnel configuration and independent isolation before any real status projection. The existing tunnel runtime key is a distinct control-plane secret, not remote caller authentication; use the prior M6 rotation runbook after security acceptance. Do not request secrets in chat or automatically create, rotate, extend or elevate credentials. No public endpoint. Owner intervention is required for actual identity enrollment, runtime/tunnel configuration change and approved non-sensitive live status scope. The local fixture is complete within this authorization; further integration is not implied.
+
+## Follow-up — native Windows verification and temporary pilot preparation (2026-12-31 Pacific)
+
+Base: ec303fd921d1948ccd9e2d465d3ade4cf277ed19. A fresh disposable Windows checkout at the exact base commit was used. Existing Node 24.22.1, Git and tunnel-client v0.0.23 were available; the tunnel client was stopped. Docker server/image queries failed; WSL had no running distribution. No independent sandbox verified, no service started or protection changed. New pilot entry plus operator launcher use the existing package and dependency lock, no new dependencies. The owner approved preparation of a synthetic-only transport pilot. The transport experiment does not certify remote user authentication.
+
+| Verification | Result | Measured duration |
+|---|---|---:|
+| Native Windows locked npm install, no lifecycle scripts | 101 packages; pass | 25.07 s (setup) |
+| Native Windows typecheck | Pass | Included in total |
+| Native Windows restricted HTTP suite | 13/13 passed | 1.059 s |
+| Native Windows full regression | 41/41 passed | 4.831 s |
+| Native Windows install/test sequence | Exit 0 | 35.15 s |
+| New pilot source staged, SHA-256 matched; Windows typecheck | Pass | Not timed separately |
+| Native Windows local-only launcher | 401 anonymous denial, health-only discovery, authenticated synthetic health, cleanup, no tunnel process | 1.16 s |
+| External Linux typecheck and full regression after new pilot entry | 41/41 passed | 8.101 s test runner |
+
+One installation attempt failed because npm cannot use the same empty file for its user and global config. Corrected with separate temporary files and retried the pinned installation without modifying user configuration. No tests failed in final runs. Counts across platforms or subsets overlap, not additive. Actual full engineering effort not instrumented; previous 45–90 minute estimate concerns broader M4 including remote identity and security acceptance (still pending). Times above measure execution, not full implementation. No new npm audit was run. No real host data accessed; no GPU stress or changes to existing protections.
+
+Decision: permit only the explicit synthetic `health` pilot using a new random grant (15-minute hard lifetime), ephemeral loopback, restricted Node flags, process-local secret injection, and a static upstream Authorization header supported by the exact [v0.0.23 configuration](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) and [connector docs](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/connectors.md). Caller-provided headers can override the injected header. The restricted control-plane key remains distinct and is entered locally by the operator only. Disabled OAuth discovery is deliberately limited to this test of the transport hop, **not remote user authentication**. No new provider, paid service, permission, production listener or firewall rule. Public documentation excludes actual device identities, private paths and telemetry.
+
+M3 native local fixture verification complete. M4 local boundary tests passed, independent OS/network isolation and remote caller identity still pending. Optional remote pilot has NOT been started or verified; no live credentials were used, collected or changed. M5 synthetic-only remains verified; live adapter blocked until separate acceptance. M6 local stop and local fixture-grant replacement verified; abnormal parent-process termination, actual tunnel recovery/revocation and runtime credential rotation not tested. Operator must supply existing scoped credential locally and verify intended tunnel/eligibility before the temporary pilot. Do not proceed to live data after static-header transport success: require independently verified remote OAuth/identity and enforced isolation, plus approval of exact projection scope. Rotation remains a separate owner-controlled action after security validation.
