@@ -189,3 +189,8 @@ M4 shared authority interface plus RFC 7662-shaped independent loopback mock iss
 ### Follow-up — disposable OAuth library interoperability
 
 Independent opt-in lab using pinned oidc-provider library (separate lock, not runtime dependency), actual authorization-code/PKCE exchange with fictional development interactions, exact resource binding, authenticated introspection, health-only official SDK call, token revocation/denied replay and single-use code replay tested successfully. Local protected resource metadata is opt-in; default demo unchanged. Final gateway 51/51, restricted HTTP/identity 23/23, lab 1/1 compound scenario after locked install. See the [lab runbook](../gateway/labs/oidc-provider/README.md) and [implementation report](MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md). This is a local simulated login, not real remote user identity or independently network-isolated HTTP; no production provider, actual remote OAuth route or live projection approved.
+
+
+### Follow-up — local HTTPS and deployment qualification
+
+Local OAuth issuer and isolated synthetic gateway fixture now pass actual HTTPS certificate trust/hostname rejection and the previously verified code/PKCE, scoped SDK health and revocation scenario with a temporary lab-only CA, using restricted Node permissions. 52/52 full regression, 24/24 restricted HTTP/identity and both HTTP and HTTPS lab scenarios passed. No new trust store, dependency lock, host or network changes. [Deployment qualification plan](MCP-IDENTITY-DEPLOYMENT-PLAN.md) records a proposed capped isolated guest and explicit identity-route gates. No actual guest, identity provider adoption, public HTTPS route or real user authentication approved/verified.

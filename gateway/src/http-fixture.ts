@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, RequestListener } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { definitions } from "./contracts.ts";
 import type { Tool } from "./contracts.ts";
@@ -45,15 +46,18 @@ function occurrences(req:IncomingMessage,name:string) {
 }
 export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audit:(event:TransportAudit)=>void,
   limits={rate:60,windowMs:60000,concurrent:4,bodyTimeoutMs:1000},
-  labIssuer?:URL) {
+  labIssuer?:URL, labTls?:Readonly<{cert:Buffer;key:Buffer}>) {
   // An explicit local lab only. Existing fixture/pilot exposes no OAuth metadata.
-  if(labIssuer&&(labIssuer.protocol!=="http:"||labIssuer.hostname!=="127.0.0.1"||!labIssuer.port||
+  if(labIssuer&&(labIssuer.protocol!==(labTls?"https:":"http:")||labIssuer.hostname!=="127.0.0.1"||!labIssuer.port||
       labIssuer.pathname!=="/"||labIssuer.search||labIssuer.hash||labIssuer.username||labIssuer.password))
     throw new Error("invalid loopback OAuth lab issuer");
+  if(labTls&&(!labIssuer||!Buffer.isBuffer(labTls.cert)||!Buffer.isBuffer(labTls.key)||
+      labTls.cert.length>65536||labTls.key.length>65536))throw new Error("TLS is restricted to explicit loopback lab");
   const issuer=labIssuer?.origin;
   const metadataPath="/.well-known/oauth-protected-resource/mcp";
   let stopped=false, active=0, calls=0, windowStart=performance.now(), origin="";
-  const server=createServer({maxHeaderSize:8192,headersTimeout:3000,requestTimeout:4000,keepAliveTimeout:1000},(req,res)=>{
+  const options={maxHeaderSize:8192,headersTimeout:3000,requestTimeout:4000,keepAliveTimeout:1000};
+  const handler:RequestListener=(req,res)=>{
     // A client disconnect must not become an unhandled stream error.
     req.on("error",()=>{if(!res.writableEnded)res.destroy();});
     res.on("error",()=>{req.destroy();});
@@ -76,7 +80,7 @@ export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audi
       if(now-windowStart>=limits.windowMs){windowStart=now;calls=0;}
       if(++calls>limits.rate)return fail(429,"RATE");
       if(stopped)return fail(503,"STOPPED");
-      const expectedHost=origin.slice("http://".length);
+      const expectedHost=new URL(origin).host;
       if(occurrences(req,"host")!==1||req.headers.host!==expectedHost)return fail(403,"HOST");
       if(occurrences(req,"origin")>1||(req.headers.origin!==undefined&&req.headers.origin!==origin))return fail(403,"ORIGIN");
       if(issuer&&req.url===metadataPath){
@@ -121,7 +125,8 @@ export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audi
       }
     };
     void run().catch(()=>{fail(503,"ERROR");});
-  });
+  };
+  const server=labTls?createHttpsServer({...options,cert:labTls.cert,key:labTls.key,minVersion:"TLSv1.2",handshakeTimeout:3000},handler):createServer(options,handler);
   server.maxConnections=16;
   server.maxRequestsPerSocket=64;
   await new Promise<void>((resolve,reject)=>{
@@ -130,7 +135,7 @@ export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audi
   });
   const addr=server.address();
   if(!addr||typeof addr==="string"||addr.address!=="127.0.0.1"){server.close();throw new Error("fixture bind refused");}
-  origin="http://127.0.0.1:"+addr.port;
+  origin=(labTls?"https":"http")+"://127.0.0.1:"+addr.port;
   return {url:new URL(origin+"/mcp"),async stop(){
     if(stopped)return;stopped=true;gateway.stop();
     const closed=new Promise<void>((resolve,reject)=>server.close(err=>err?reject(err):resolve()));

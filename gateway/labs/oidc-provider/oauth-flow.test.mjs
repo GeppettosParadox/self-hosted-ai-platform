@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { createServer as createHttpsServer, get as httpsGet } from "node:https";
+import { readFileSync } from "node:fs";
 import { randomBytes, createHash, generateKeyPairSync } from "node:crypto";
 import { Provider, errors } from "oidc-provider";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -13,6 +15,15 @@ import { startHttpFixture } from "../../src/http-fixture.ts";
 const key=()=>randomBytes(32).toString("base64url");
 const hash=x=>createHash("sha256").update(x).digest("base64url");
 const SUBJECT="fixture-operator", CLIENT="fixture-oauth-client", RESOURCE_CLIENT="fixture-resource", SCOPE="xyla:health:read";
+const tls=process.env.XYLA_LAB_TLS_CERT?{cert:readFileSync(process.env.XYLA_LAB_TLS_CERT),key:readFileSync(process.env.XYLA_LAB_TLS_KEY)}:undefined;
+const ca=tls?readFileSync(process.env.NODE_EXTRA_CA_CERTS):undefined;
+async function rejectedTLS(url,options){
+  return new Promise((resolve,reject)=>{
+    const req=httpsGet(url,options,res=>{res.resume();reject(new Error("untrusted TLS unexpectedly accepted"));});
+    req.once("error",e=>resolve(e.code));
+    req.setTimeout(2000,()=>{req.destroy();reject(new Error("TLS probe timed out"));});
+  });
+}
 
 async function lab(){
   let provider,issuer,resource,endpoint,http;
@@ -45,13 +56,14 @@ async function lab(){
   };
   const gateway=new Gateway(authority,fixtureProvider,()=>{});
   // Reserve an ephemeral loopback port first; no route unless provider is configured.
-  const server=createServer((req,res)=>{if(provider)provider.callback()(req,res);else res.writeHead(503).end();});
+  const handler=(req,res)=>{if(provider)provider.callback()(req,res);else res.writeHead(503).end();};
+  const server=tls?createHttpsServer({...tls,minVersion:"TLSv1.2",handshakeTimeout:3000},handler):createServer(handler);
   const stop=async()=>{if(http)await http.stop();const closed=new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));server.closeAllConnections();await closed;};
   try{
     await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
     const adr=server.address();assert.ok(adr&&typeof adr!=="string");
-    issuer="http://127.0.0.1:"+adr.port;
-    http=await startHttpFixture(authority,gateway,()=>{},undefined,new URL(issuer));
+    issuer=(tls?"https":"http")+"://127.0.0.1:"+adr.port;
+    http=await startHttpFixture(authority,gateway,()=>{},undefined,new URL(issuer),tls);
     resource=http.url.href;
     const redirect=issuer+"/callback";
     const {privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
@@ -59,10 +71,10 @@ async function lab(){
     provider=new Provider(issuer,{
       jwks:{keys:[jwk]},
       clients:[
-        {client_id:CLIENT,application_type:"native",redirect_uris:[redirect],grant_types:["authorization_code"],response_types:["code"],token_endpoint_auth_method:"none"},
+        {client_id:CLIENT,application_type:tls?"web":"native",redirect_uris:[redirect],grant_types:["authorization_code"],response_types:["code"],token_endpoint_auth_method:"none"},
         {client_id:RESOURCE_CLIENT,client_secret:resourceSecret,grant_types:[],response_types:[],redirect_uris:[],token_endpoint_auth_method:"client_secret_basic"}
       ],
-      cookies:{keys:[key()],short:{secure:false},long:{secure:false}},
+      cookies:{keys:[key()],short:{secure:!!tls},long:{secure:!!tls}},
       pkce:{required:()=>true},
       scopes:["openid",SCOPE],
       ttl:{AccessToken:60,AuthorizationCode:60,Interaction:60,Session:120,Grant:120,IdToken:60},
@@ -142,6 +154,13 @@ async function introspect(f,value,auth=f.basic){
 test("real library OAuth code + PKCE, exact resource, MCP health and token revocation",{timeout:15000},async()=>{
   const f=await lab();let client;
   try{
+    if(tls){
+      for(const url of [f.issuer+"/.well-known/openid-configuration",f.resource]){
+        assert.ok(["UNABLE_TO_VERIFY_LEAF_SIGNATURE","SELF_SIGNED_CERT_IN_CHAIN","UNABLE_TO_GET_ISSUER_CERT_LOCALLY"].includes(await rejectedTLS(url,{ca:[]})));
+        assert.equal(await rejectedTLS(url,{ca,servername:"wrong.example.invalid"}),"ERR_TLS_CERT_ALTNAME_INVALID");
+      }
+      console.log("PASS: both HTTPS services reject untrusted CA and wrong certificate hostname");
+    }
     const noToken=await fetch(f.http.url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list"})});
     assert.equal(noToken.status,401);
     const advertised=noToken.headers.get("www-authenticate").match(/resource_metadata="([^"]+)"/)?.[1];
