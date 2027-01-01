@@ -3,7 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { definitions } from "./contracts.ts";
 import type { Tool } from "./contracts.ts";
-import type { LocalGrant } from "./auth.ts";
+import type { GrantAuthority } from "./auth.ts";
 import type { Gateway } from "./gateway.ts";
 import { makeMcpServer } from "./mcp-server.ts";
 
@@ -43,7 +43,7 @@ function occurrences(req:IncomingMessage,name:string) {
   let n=0;for(let i=0;i<req.rawHeaders.length;i+=2)if(req.rawHeaders[i].toLowerCase()===name)n++;
   return n;
 }
-export async function startHttpFixture(grant:LocalGrant,gateway:Gateway,audit:(event:TransportAudit)=>void,
+export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audit:(event:TransportAudit)=>void,
   limits={rate:60,windowMs:60000,concurrent:4,bodyTimeoutMs:1000}) {
   let stopped=false, active=0, calls=0, windowStart=performance.now(), origin="";
   const server=createServer({maxHeaderSize:8192,headersTimeout:3000,requestTimeout:4000,keepAliveTimeout:1000},(req,res)=>{
@@ -76,21 +76,25 @@ export async function startHttpFixture(grant:LocalGrant,gateway:Gateway,audit:(e
       const auth=req.headers.authorization;
       const match=typeof auth==="string"&&occurrences(req,"authorization")===1? /^Bearer ([a-f0-9]{64})$/.exec(auth):null;
       const credential=match?.[1];
-      if(!credential||!grant.authenticates(credential,Date.now()))return fail(401,"DENIED");
+      if(!credential)return fail(401,"DENIED");
       if(active>=limits.concurrent)return fail(503,"BUSY");
-      if(req.headers["content-encoding"]!==undefined||
-         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??"")) return fail(415,"MEDIA");
-      const length=req.headers["content-length"];
-      if(length!==undefined&&(!/^\d+$/.test(length)||Number(length)>MAX_BODY))return fail(413,"BODY");
       active++;
       let mcp:ReturnType<typeof makeMcpServer>|undefined;
       try {
+        if(!await grant.authorize(credential,Date.now()))return fail(401,"DENIED");
+        if(stopped)return fail(503,"STOPPED");
+        if(req.headers["content-encoding"]!==undefined||
+           !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??"")) return fail(415,"MEDIA");
+        const length=req.headers["content-length"];
+        if(length!==undefined&&(!/^\d+$/.test(length)||Number(length)>MAX_BODY))return fail(413,"BODY");
         const body=await readBody(req,limits.bodyTimeoutMs);
         if(!body.ok)return fail(body.status,body.status===408?"TIMEOUT":"BODY");
         if(stopped)return fail(503,"STOPPED");
-        if(!grant.authenticates(credential,Date.now()))return fail(401,"DENIED");
+        const scopes=await grant.authorize(credential,Date.now());
+        if(stopped)return fail(503,"STOPPED");
+        if(!scopes)return fail(401,"DENIED");
         // Scope discovery as well as execution. The Gateway independently rechecks each action.
-        const allowed=(Object.keys(definitions) as Tool[]).filter(tool=>grant.permits(credential,tool,Date.now()));
+        const allowed=(Object.keys(definitions) as Tool[]).filter(tool=>scopes.includes(tool));
         audit({outcome:"ADMITTED"});
         mcp=makeMcpServer(gateway,credential,allowed);
         const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});

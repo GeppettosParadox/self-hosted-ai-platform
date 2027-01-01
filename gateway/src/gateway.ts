@@ -1,6 +1,6 @@
 import { definitions, isTool, snapshotSchema } from "./contracts.ts";
 import type { ErrorCode, Result, Tool } from "./contracts.ts";
-import type { LocalGrant } from "./auth.ts";
+import type { GrantAuthority } from "./auth.ts";
 import type { StatusProvider } from "./provider.ts";
 export type Audit = Readonly<{ tool: Tool | "unknown"; outcome: "OK" | ErrorCode; durationMs: number }>;
 export class Gateway {
@@ -9,11 +9,11 @@ export class Gateway {
   #calls = 0;
   #stopped = false;
   #controllers = new Set<AbortController>();
-  private grant: LocalGrant;
+  private grant: GrantAuthority;
   private provider: StatusProvider;
   private audit: (event: Audit) => void;
   private limits: {rate:number; windowMs:number; concurrent:number; timeoutMs:number; maxAgeMs:number};
-  constructor(grant: LocalGrant, provider: StatusProvider, audit: (event: Audit) => void,
+  constructor(grant: GrantAuthority, provider: StatusProvider, audit: (event: Audit) => void,
     limits = { rate: 20, windowMs: 60000, concurrent: 2, timeoutMs: 1000, maxAgeMs: 10000 }) {
     this.grant=grant; this.provider=provider; this.audit=audit; this.limits=limits;
   }
@@ -33,7 +33,13 @@ export class Gateway {
     const fail = (code: ErrorCode): Result => finish({ok:false,code});
     if (this.#stopped) return fail("STOPPED");
     if (!isTool(tool)) return fail("UNKNOWN_TOOL");
-    if (!this.grant.permits(credential, tool, Date.now())) return fail("DENIED");
+    const authorized = async () => {
+      try { return (await this.grant.authorize(credential, Date.now()))?.includes(tool) === true; }
+      catch { return false; }
+    };
+    const admitted = await authorized();
+    if (this.#stopped) return fail("STOPPED");
+    if (!admitted) return fail("DENIED");
     // Rate-budget authenticated calls, including invalid input.
     const now = performance.now();
     if (now - this.#windowStart >= this.limits.windowMs) { this.#windowStart=now; this.#calls=0; }
@@ -55,7 +61,9 @@ export class Gateway {
     try {
       const raw = await Promise.race([task, deadline]);
       if (this.#stopped) return fail("STOPPED");
-      if (!this.grant.permits(credential, tool, Date.now())) return fail("DENIED");
+      const stillAuthorized = await authorized();
+      if (this.#stopped) return fail("STOPPED");
+      if (!stillAuthorized) return fail("DENIED");
       const validated = snapshotSchema.safeParse(raw);
       if (!validated.success) return fail("UNAVAILABLE");
       const s = validated.data;
