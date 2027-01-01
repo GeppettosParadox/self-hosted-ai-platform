@@ -67,6 +67,7 @@ test("route, method, origin and host fail closed",async()=>{
   const f=await setup();
   try{
     assert.equal((await post(f,{path:"/other"})).status,404);
+    assert.equal((await post(f,{path:"/.well-known/oauth-protected-resource/mcp",method:"GET"})).status,404);
     assert.equal((await post(f,{path:"/mcp?probe=1"})).status,404);
     assert.equal((await post(f,{method:"GET"})).status,405);
     assert.equal((await post(f,{headers:{origin:"http://synthetic.invalid"}})).status,403);
@@ -172,4 +173,15 @@ test("stop during active HTTP call aborts provider and closes socket",{timeout:3
   const outcome=pending.then(()=>false,()=>true);
   try{await running;await f.fixture.stop();await observedAbort;assert.equal(await outcome,true);assert.equal(f.grant.authenticates(f.token,Date.now()),false);}
   finally{await f.fixture.stop();}
+});
+
+test("bounded RFC bearer transport does not enlarge local grant authority",async()=>{
+  const f=await setup();
+  try{
+    for(const token of ["A".repeat(43),"a".repeat(1025),"x y","invalid!bearer","a".repeat(64)+"==="]){
+      assert.equal((await post(f,{token})).status,401);
+    }
+    assert.equal(f.audit.some(a=>a.outcome==="ADMITTED"),false);
+    assert.equal((await post(f)).status,200);
+  }finally{await f.fixture.stop();}
 });

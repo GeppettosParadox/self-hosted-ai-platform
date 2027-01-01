@@ -44,7 +44,14 @@ function occurrences(req:IncomingMessage,name:string) {
   return n;
 }
 export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audit:(event:TransportAudit)=>void,
-  limits={rate:60,windowMs:60000,concurrent:4,bodyTimeoutMs:1000}) {
+  limits={rate:60,windowMs:60000,concurrent:4,bodyTimeoutMs:1000},
+  labIssuer?:URL) {
+  // An explicit local lab only. Existing fixture/pilot exposes no OAuth metadata.
+  if(labIssuer&&(labIssuer.protocol!=="http:"||labIssuer.hostname!=="127.0.0.1"||!labIssuer.port||
+      labIssuer.pathname!=="/"||labIssuer.search||labIssuer.hash||labIssuer.username||labIssuer.password))
+    throw new Error("invalid loopback OAuth lab issuer");
+  const issuer=labIssuer?.origin;
+  const metadataPath="/.well-known/oauth-protected-resource/mcp";
   let stopped=false, active=0, calls=0, windowStart=performance.now(), origin="";
   const server=createServer({maxHeaderSize:8192,headersTimeout:3000,requestTimeout:4000,keepAliveTimeout:1000},(req,res)=>{
     // A client disconnect must not become an unhandled stream error.
@@ -55,8 +62,9 @@ export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audi
       if(!res.headersSent) {
         res.setHeader("Connection","close");res.setHeader("Cache-Control","no-store");
         res.setHeader("Content-Type","application/json");
-        if(status===401)res.setHeader("WWW-Authenticate","Bearer");
-        if(status===405)res.setHeader("Allow","POST");
+        if(status===401)res.setHeader("WWW-Authenticate",issuer?
+          `Bearer resource_metadata="${origin}${metadataPath}", scope="xyla:health:read"`:"Bearer");
+        if(status===405)res.setHeader("Allow",issuer&&req.url===metadataPath?"GET":"POST");
         res.writeHead(status);
       }
       // Refused/oversized/slow bodies are never forwarded; close the socket with response.
@@ -71,10 +79,16 @@ export async function startHttpFixture(grant:GrantAuthority,gateway:Gateway,audi
       const expectedHost=origin.slice("http://".length);
       if(occurrences(req,"host")!==1||req.headers.host!==expectedHost)return fail(403,"HOST");
       if(occurrences(req,"origin")>1||(req.headers.origin!==undefined&&req.headers.origin!==origin))return fail(403,"ORIGIN");
+      if(issuer&&req.url===metadataPath){
+        if(req.method!=="GET")return fail(405,"METHOD");
+        res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store","Connection":"close"});
+        res.end(JSON.stringify({resource:origin+"/mcp",authorization_servers:[issuer],scopes_supported:["xyla:health:read"],bearer_methods_supported:["header"]}));
+        return;
+      }
       if(req.url!=="/mcp")return fail(404,"ROUTE");
       if(req.method!=="POST")return fail(405,"METHOD");
       const auth=req.headers.authorization;
-      const match=typeof auth==="string"&&occurrences(req,"authorization")===1? /^Bearer ([a-f0-9]{64})$/.exec(auth):null;
+      const match=typeof auth==="string"&&occurrences(req,"authorization")===1? /^Bearer ([A-Za-z0-9._~+\/-]{1,1024}={0,2})$/.exec(auth):null;
       const credential=match?.[1];
       if(!credential)return fail(401,"DENIED");
       if(active>=limits.concurrent)return fail(503,"BUSY");
