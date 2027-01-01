@@ -110,3 +110,8 @@ One planned package basename exceeds typical Joliet length; preserve names in a 
 ## Guest payload transfer checksum checkpoint (2026-12-31 Pacific)
 
 Owner console screenshot shows successful payload optical attachment, mount with ro,nosuid,nodev,noexec and guest SHA256 of repo.tar exactly matching independently recorded archive pin `09887418c9dce91e42130c9a2c7ccfb083b217b76d44835e01b3d36b4560d22e`. One matching archive digest observed; 195 package payloads and 20 original metadata files previously independently verified on desktop. No extraction or installation inside guest yet. Next operator gate: inspect VM datastore and guest free capacity; create a disk-only pre-update snapshot on the existing disposable guest, verify successful task before authenticated APT staging/resimulation/install. No new guest, NIC, permissions, paid service or host security changes. Snapshot existence and recovery not yet verified; no elapsed engineering effort measured.
+
+
+## Owner-created pre-update recovery snapshot (2026-12-31 Pacific)
+
+Owner Proxmox screenshot shows `pre-security-update` snapshot present and VM snapshot task OK. RAM column says Yes, differing from recommendation to omit RAM. Do not recreate or delete the snapshot; account for its additional datastore consumption and verify current thin-pool/guest capacity before package staging. The checkpoint is creation evidence only; actual rollback not tested. No package installation or provider execution, no assistant-managed hypervisor mutation or increased permissions. Next owner evidence: datastore Summary capacity and guest root/boot filesystem free space, followed by root-owned staging and authenticated APT re-simulation. No raw private telemetry published; total elapsed time not instrumented.
