@@ -67,6 +67,7 @@ test("route, method, origin and host fail closed",async()=>{
   const f=await setup();
   try{
     assert.equal((await post(f,{path:"/other"})).status,404);
+    assert.equal((await post(f,{path:"/.well-known/oauth-protected-resource/mcp",method:"GET"})).status,404);
     assert.equal((await post(f,{path:"/mcp?probe=1"})).status,404);
     assert.equal((await post(f,{method:"GET"})).status,405);
     assert.equal((await post(f,{headers:{origin:"http://synthetic.invalid"}})).status,403);
@@ -172,4 +173,25 @@ test("stop during active HTTP call aborts provider and closes socket",{timeout:3
   const outcome=pending.then(()=>false,()=>true);
   try{await running;await f.fixture.stop();await observedAbort;assert.equal(await outcome,true);assert.equal(f.grant.authenticates(f.token,Date.now()),false);}
   finally{await f.fixture.stop();}
+});
+
+test("bounded RFC bearer transport does not enlarge local grant authority",async()=>{
+  const f=await setup();
+  try{
+    for(const token of ["A".repeat(43),"a".repeat(1025),"x y","invalid!bearer","a".repeat(64)+"==="]){
+      assert.equal((await post(f,{token})).status,401);
+    }
+    assert.equal(f.audit.some(a=>a.outcome==="ADMITTED"),false);
+    assert.equal((await post(f)).status,200);
+  }finally{await f.fixture.stop();}
+});
+
+test("TLS and HTTPS metadata require an explicit matching loopback lab configuration",async()=>{
+  const grant=new LocalGrant(randomBytes(32).toString("hex"),{issuer:"local-fixture-controller",audience:"xyla-mcp-fixture",expiresAt:Date.now()+60000,scopes:["health"]});
+  const g=new Gateway(grant,fixtureProvider,()=>{});
+  const bogus={cert:Buffer.alloc(1),key:Buffer.alloc(1)};
+  await assert.rejects(startHttpFixture(grant,g,()=>{},undefined,new URL("https://127.0.0.1:1234")));
+  await assert.rejects(startHttpFixture(grant,g,()=>{},undefined,new URL("http://127.0.0.1:1234"),bogus));
+  await assert.rejects(startHttpFixture(grant,g,()=>{},undefined,new URL("https://example.invalid:1234"),bogus));
+  await assert.rejects(startHttpFixture(grant,g,()=>{},undefined,undefined,bogus));
 });
