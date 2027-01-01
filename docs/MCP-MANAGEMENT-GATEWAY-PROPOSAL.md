@@ -165,3 +165,7 @@ Do not connect the no-authentication demo to host resources or let the agent mod
 ## M3–M6 implementation checkpoint
 
 See [implementation report](MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md) and [gateway package](../gateway/README.md). The official SDK stdio fixture implements four closed synthetic read tools, versioned projection, local launcher grant, bounds and redacted audit. 28/28 tests passed; locked offline reinstall and typecheck passed. Network namespace initialization was denied, so full isolation and authenticated remote security acceptance remain incomplete. No actual host data, runtime API key changes, tunnel redeployment, permissions or production integration. M5 fixture adapter and M6 local recovery/rotation tests passed; actual deployment, real OAuth, scoped data and credential rotation require owner approval and independent acceptance. The earlier M0–M2 historical record above remains unchanged.
+
+### Follow-up — verified authenticated HTTP fixture
+
+The local synthetic gateway now also supports test-only, stateless Streamable HTTP through the official SDK, with shared tool registration, per-request fixture bearer and scope admission, host/origin/route guards, request bounds, scoped discovery, stop and replacement tests. 13 new HTTP cases and 41/41 total regression tests passed. See the implementation report for exact verification and limitations. No new dependency, actual OAuth, network isolation certification, live data, tunnel or credentials changed; remote identity and operational boundary expansion remain separate gates.

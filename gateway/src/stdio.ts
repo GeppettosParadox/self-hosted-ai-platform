@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { makeMcpServer } from "./mcp-server.ts";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Transform } from "node:stream";
 import { definitions } from "./contracts.ts";
@@ -24,17 +24,7 @@ if (!secret || !Number.isSafeInteger(expires) || expires <= Date.now() || expire
 const grant = new LocalGrant(secret, { issuer:"local-fixture-controller", audience:"xyla-mcp-fixture",
   expiresAt:expires, scopes:Object.keys(definitions) as Tool[] });
 const gateway = new Gateway(grant,fixtureProjection(async signal=>({schemaVersion:1,snapshot:await fixtureProvider.snapshot(signal)})),event=>process.stderr.write(JSON.stringify(event)+"\n"));
-const server = new McpServer({name:"xyla-management-fixture",version:"0.1.0"});
-for (const tool of Object.keys(definitions) as Tool[]) {
-  server.registerTool(tool,{
-    description:definitions[tool].description,
-    inputSchema:definitions[tool].input,
-    annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
-  },async (args: unknown)=>{
-    const result=await gateway.call(tool,args,secret);
-    return {content:[{type:"text" as const,text:JSON.stringify(result)}],isError:!result.ok};
-  });
-}
+const server = makeMcpServer(gateway,secret,Object.keys(definitions) as Tool[]);
 // Cap complete newline-delimited frames before SDK parsing; terminate on oversized input.
 let count=0;
 const bounded = new Transform({transform(chunk:Buffer,_encoding,cb){

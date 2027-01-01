@@ -13,9 +13,12 @@ export class LocalGrant {
     this.#digest = hash(secret);
     this.#grant = Object.freeze({ ...grant, scopes: Object.freeze([...grant.scopes]) });
   }
-  permits(secret: string | undefined, tool: Tool, now: number): boolean {
+  authenticates(secret: string | undefined, now: number): boolean {
     return !this.#revoked && typeof secret === "string" && /^[a-f0-9]{64}$/.test(secret) &&
-      timingSafeEqual(this.#digest, hash(secret)) && now < this.#grant.expiresAt && this.#grant.scopes.includes(tool);
+      timingSafeEqual(this.#digest, hash(secret)) && Number.isFinite(now) && now < this.#grant.expiresAt;
+  }
+  permits(secret: string | undefined, tool: Tool, now: number): boolean {
+    return this.authenticates(secret, now) && this.#grant.scopes.includes(tool);
   }
   revoke() { this.#revoked = true; }
 }

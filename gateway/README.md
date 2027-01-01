@@ -1,6 +1,6 @@
 # Xyla management gateway — v0.1 synthetic development fixture
 
-**Not a deployed management server.** This package implements a minimal, provider-independent, read-only MCP service over local stdio using the official TypeScript SDK. All returned data are fictional, including resource numbers and project aliases. There is no live host integration, HTTP listener, remote MCP authentication, GPU access, filesystem reader, shell, Docker socket, write operation or external API call. Do not connect this fixture to host monitoring data or a no-authentication tunnel.
+**Not a deployed management server.** This package implements a minimal, provider-independent, read-only MCP service over local stdio and an isolated loopback-only HTTP test fixture using the official TypeScript SDK. All returned data are fictional, including resource numbers and project aliases. There is no live host integration, persistent or externally reachable listener, remote MCP authentication, GPU access, filesystem reader, shell, Docker socket, write operation or external API call. Do not connect this fixture to host monitoring data or a no-authentication tunnel.
 
 ## Modules
 
@@ -11,7 +11,9 @@
 | `src/provider.ts` | Narrow provider interface and synthetic data |
 | `src/projection.ts` | Versioned synthetic-only status projection adapter |
 | `src/gateway.ts` | Per-action policy, bounded admission and timeout, freshness and projection, minimal audit and stop |
+| `src/mcp-server.ts` | Shared SDK tool registration and metadata |
 | `src/stdio.ts` | Official SDK stdio transport, process-launch gate, framing limit |
+| `src/http-fixture.ts` | Test-only stateless SDK Streamable HTTP, ephemeral loopback listener and per-request admission |
 
 The four tools are `health`, `resources`, `service_status`, and `project_status`. They return only enumerated states or bounded numbers, not uncontrolled strings. Provider snapshots fail closed on unexpected fields, unsupported versions, stale/future observations or real-data mode. The adapter deliberately cannot be configured with a URL, path, command, credentials or an actual repository. This is not a second canonical project schema, deployment system, or admission controller.
 
@@ -23,10 +25,11 @@ cd gateway
 npm ci --ignore-scripts --no-fund --no-audit
 npm run typecheck
 npm test
+node --permission --allow-fs-read=. --test-isolation=none --test test/http-fixture.test.ts
 npm audit --omit=dev
 ```
 
-The SDK client tests spawn the fixture and exercise initialization, discovery and actual tool calls over stdio, using an ephemeral generated fixture credential in the child environment. Do not use your real platform or tunnel API key for this. The exact npm versions and integrity lock are checked in. The launch command (`npm start`) deliberately requires restricted Node process permissions and a short-lived local launcher grant; prefer the test client instead of launching the raw stdio server interactively. The server must be launched from this dedicated fixture directory, not the repository root or a directory containing credentials. No permanent background service, remote port, or plugin registration is needed for tests.
+The SDK client tests spawn the fixture and exercise initialization, discovery and actual tool calls over stdio, using an ephemeral generated fixture credential in the child environment. Do not use your real platform or tunnel API key for this. The exact npm versions and integrity lock are checked in. The launch command (`npm start`) deliberately requires restricted Node process permissions and a short-lived local launcher grant; prefer the test client instead of launching the raw stdio server interactively. The server must be launched from this dedicated fixture directory, not the repository root or a directory containing credentials. No permanent background service, remote port, or plugin registration is needed for tests. The HTTP test adapter binds an ephemeral localhost-only port, stops after each test and has no CLI deployment entry.
 
 ## Boundaries
 
@@ -42,3 +45,9 @@ Node permission mode is defense-in-depth, not a hostile-process sandbox or netwo
 - Recovery: relaunch the offline test client with a new random ephemeral grant; rerun discovery and read-only tests. The subprocess restart and local grant rotation are tested; production crash/restart and tunnel credential revocation are not.
 - Emergency stop: close the stdio client or send SIGTERM/SIGINT; no effect on inference/other services. The core stop function revokes authority and aborts pending reads.
 - Remote migration: review the [gateway proposal](../docs/MCP-MANAGEMENT-GATEWAY-PROPOSAL.md) and [implementation report](../docs/MCP-MANAGEMENT-GATEWAY-IMPLEMENTATION.md). Use the official SDK compatible transport and supported authentication, not this local fixture grant or the unauthenticated demo. Bind only approved private routes after approval. No anonymous remote diagnostics, no token pass-through and no public listener.
+
+## HTTP fixture security checkpoint
+
+The same gateway and tool contracts now serve a stateless official SDK Streamable HTTP fixture. Tests create an ephemeral loopback listener, send a fresh randomly generated opaque fixture bearer, and close it. Every POST checks the bearer and current scope; discovery is filtered, calls independently recheck authorization, and a token is rechecked after body receipt. The fixed host, exact route, Origin, method, duplicate authorization header, media type and body size checks refuse unexpected traffic; fixed-window/global admission counts denied requests as well as permitted requests. The fixture bounds simultaneous requests, body-read time and connection/header sizes; no session persistence, public route, credential in tool args or transport to external data.
+
+The opaque bearer is deliberately local and synthetic: **not OAuth, TLS, a real principal, or approval to forward through the existing tunnel**. Do not deploy this test adapter, add forwarding, attach real status sources, or use any real API key. The limited runtime permission test is not network isolation. The transport audit is an in-memory test callback, no credential/message/host data; durable audit and threat-model validation are still required. The SDK's JSON parser accepts standard JSON; this is not a canonical contract publication or duplicate-key-secure schema writer. Request/connection limits reduce load but are not a distributed flood or denial-of-service certification. Current trusted provider is cooperative; process-level interruption of a malicious provider is not proven.
